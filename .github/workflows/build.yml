@@ -6,6 +6,8 @@ on:
     branches: [main, v2]
   workflow_dispatch:
 
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: macos-latest   # Apple Silicon (arm64)
@@ -40,3 +42,19 @@ jobs:
         with:
           name: Nektar-macOS-arm64
           path: Nektar-macOS-arm64.zip
+      - name: Release
+        if: github.ref == 'refs/heads/v2'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "build-${{ github.run_number }}" --target "$GITHUB_SHA" Nektar-macOS-arm64.zip \
+            --title "Nektar build ${{ github.run_number }}" \
+            --notes "VST3 and standalone, Apple Silicon. Commit ${{ github.sha }}"
+      - name: Keep only the latest 3 releases
+        if: github.ref == 'refs/heads/v2'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release list --limit 100 --json tagName --jq '.[].tagName' | tail -n +4 | while read -r tag; do
+            gh release delete "$tag" --yes --cleanup-tag
+          done
